@@ -16,17 +16,18 @@ const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY
 // 3. Бот
 const bot = new Bot(process.env.TELEGRAM_TOKEN);
 
+// Старт
 bot.command("start", (ctx) =>
-  ctx.reply("Ты. Но честно.\n\nКоманды:\n/add [текст] — добавить карточку смысла\n/meaning — получить случайную карточку", {
+  ctx.reply("Ты. Но честно.\n\nКоманды:\n/add [текст] — добавить карточку смысла\n/meaning — получить карточку\n/anti [текст] — добавить отказ\n/anti_list — показать отказы", {
     reply_markup: {
       inline_keyboard: [[{ text: "Открыть Зеркало", url: process.env.WEBAPP_URL || "https://example.com" }]]
     }
   })
 );
 
-// Команда: добавить карточку (/add Я справлюсь)
+// Кнопка Смысла: добавить
 bot.command("add", async (ctx) => {
-  const text = ctx.match; // берет текст после команды
+  const text = ctx.match;
   if (!text) return ctx.reply("Напиши текст после команды. Например: /add Я сегодня молодец");
 
   const { error } = await supabase.from("meaning_cards").insert({
@@ -41,7 +42,7 @@ bot.command("add", async (ctx) => {
   ctx.reply("✨ Карточка сохранена в твою Хронику!");
 });
 
-// Команда: получить случайную карточку (/meaning)
+// Кнопка Смысла: получить
 bot.command("meaning", async (ctx) => {
   const { data, error } = await supabase
     .from("meaning_cards")
@@ -52,13 +53,45 @@ bot.command("meaning", async (ctx) => {
     return ctx.reply("У тебя пока нет карточек. Добавь первую: /add [текст]");
   }
 
-  // Выбираем случайную
   const randomCard = data[Math.floor(Math.random() * data.length)];
   ctx.reply(`🕯️ Твоя карточка:\n\n"${randomCard.text}"`);
 });
 
+// Анти-бакет-лист: добавить
+bot.command("anti", async (ctx) => {
+  const text = ctx.match;
+  if (!text) return ctx.reply("Напиши, от чего ты отказываешься. Например: /anti Прыгать с парашютом");
+
+  const { error } = await supabase.from("anti_bucket").insert({
+    telegram_id: ctx.from.id,
+    text: text,
+  });
+
+  if (error) {
+    console.error(error);
+    return ctx.reply("Ошибка при сохранении.");
+  }
+  ctx.reply("🚫 Записано в Анти-бакет-лист!");
+});
+
+// Анти-бакет-лист: показать всё
+bot.command("anti_list", async (ctx) => {
+  const { data, error } = await supabase
+    .from("anti_bucket")
+    .select("text")
+    .eq("telegram_id", ctx.from.id);
+
+  if (error || !data || data.length === 0) {
+    return ctx.reply("Твой Анти-бакет-лист пуст. Добавь: /anti [текст]");
+  }
+
+  const list = data.map((item, i) => `${i + 1}. ${item.text}`).join("\n");
+  ctx.reply(`🚫 Твой Анти-бакет-лист:\n\n${list}`);
+});
+
+// Ловим ошибки
 bot.catch((err) => console.error("Bot error:", err));
 
-// 4. Запуск с очисткой старых зависших сообщений
+// Запуск
 bot.start({ drop_pending_updates: true });
 console.log("Bot is running...");
