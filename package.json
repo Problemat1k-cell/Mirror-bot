@@ -1,0 +1,11 @@
+{
+  "name": "mirror-bot",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "grammy": "^1.30.0"
+  }
+}
